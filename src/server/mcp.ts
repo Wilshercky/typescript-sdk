@@ -600,8 +600,8 @@ export class McpServer {
         this.server.setRequestHandler(ReadResourceRequestSchema, async (request, extra) => {
             const uri = new URL(request.params.uri);
 
-            // First check for exact resource match
-            const resource = this._registeredResources[uri.toString()];
+            // First check for static resource match
+            const resource = this.findStaticResource(uri);
             if (resource) {
                 if (!resource.enabled) {
                     throw new McpError(ErrorCode.InvalidParams, `Resource ${uri} disabled`);
@@ -621,6 +621,21 @@ export class McpServer {
         });
 
         this._resourceHandlersInitialized = true;
+    }
+
+    private findStaticResource({ href }: URL): RegisteredResource | undefined {
+        // `href` is normalized, but resources are stored under their URI as it was registered.
+        const exact = this._registeredResources[href];
+        if (exact) {
+            return exact;
+        }
+        return Object.entries(this._registeredResources).find(([uri]) => {
+            try {
+                return new URL(uri).href === href;
+            } catch {
+                return false;
+            }
+        })?.[1];
     }
 
     private _promptHandlersInitialized = false;
